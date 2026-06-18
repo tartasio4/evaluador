@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Evaluador PCTE Dual - Escuelas Oficiales de Idiomas</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- React y ReactDOM -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  
+  <!-- Babel para compilar JSX sobre la marcha -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- PDF.js para procesar PDFs de forma nativa en el navegador -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  </script>
+
+  <style>
+    @media print {
+      body { background: white; }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      .print-container { padding: 0; box-shadow: none; max-width: 100%; border: none; }
+      .page-break { page-break-inside: avoid; margin-bottom: 20px; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans pb-10">
+
+  <div id="root"></div>
+
+  <!-- Componentes de Iconos Inline SVG para evitar dependencias externas -->
+  <script type="text/babel">
+    const IconScale = () => (
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m16 16 3-8 3 8c-.87.5-1.93.5-2.8 0l-.2-.1-.2.1c-.87.5-1.93.5-2.8 0z"/><path d="m2 16 3-8 3 8c-.87.5-1.93.5-2.8 0l-.2-.1-.2.1c-.87.5-1.93.5-2.8 0z"/><path d="M7 21h10"/><path d="M12 3v18"/></svg>
+    );
+    const IconUpload = () => (
+      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+    );
+    const IconLayers = () => (
+      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polygon points="2 17 12 22 22 17"/><polygon points="2 12 12 17 22 12"/></svg>
+    );
+    const IconCheckCircle = ({ className, size = 18 }) => (
+      <svg className={className} xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+    );
+    const IconAlertCircle = ({ className, size = 16 }) => (
+      <svg className={className} xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+    );
+    const IconLoader2 = ({ className, size = 18 }) => (
+      <svg className={`animate-spin ${className}`} xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+    );
+    const IconPrinter = () => (
+      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+    );
+    const IconEdit3 = () => (
+      <svg className="text-blue-600" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+    );
+    const IconBookOpen = () => (
+      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+    );
+    const IconCheckSquare = () => (
+      <svg className="text-blue-600" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    );
+    const IconFileText = () => (
+      <svg className="mb-4 opacity-40 text-blue-300" xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+    );
+    const IconKey = () => (
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+    );
+
+    // Helper para reintentos de API (Exponential Backoff)
+    const fetchWithRetry = async (url, options, retries = 5) => {
+      const delays = [1000, 2000, 4000, 8000, 16000];
+      for (let i = 0; i < retries; i++) {
+        try {
+          const response = await fetch(url, options);
+          if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+          return await response.json();
+        } catch (error) {
+          if (i === retries - 1) throw error;
+          await new Promise(res => setTimeout(res, delays[i]));
+        }
+      }
+    };
+
+    function App() {
+      const [text, setText] = React.useState("");
+      const [level, setLevel] = React.useState("B1");
+      const [isTranscribing, setIsTranscribing] = React.useState(false);
+      const [isEvaluating, setIsEvaluating] = React.useState(false);
+      const [evaluation, setEvaluation] = React.useState(null);
+      const [activeTab, setActiveTab] = React.useState("eoi");
+      const [error, setError] = React.useState("");
+      const [localApiKey, setLocalApiKey] = React.useState(() => {
+        return localStorage.getItem("eoi_gemini_api_key") || "";
+      });
+      const [showKeyInput, setShowKeyInput] = React.useState(!localStorage.getItem("eoi_gemini_api_key"));
+      const fileInputRef = React.useRef(null);
+
+      const handleSaveKey = (key) => {
+        const trimmed = key.trim();
+        setLocalApiKey(trimmed);
+        localStorage.setItem("eoi_gemini_api_key", trimmed);
+        setShowKeyInput(false);
+        setError("");
+      };
+
+      const handleFileUpload = async (event) => {
+        const files = Array.from(event.target.files);
+        if (files.length === 0) return;
+
+        setError("");
+        setIsTranscribing(true);
+        setEvaluation(null);
+
+        try {
+          let allBase64Images = [];
+
+          for (const file of files) {
+            if (file.type.startsWith('image/')) {
+              const b64 = await convertFileToBase64(file);
+              allBase64Images.push(b64);
+            } else if (file.type === 'application/pdf') {
+              const pdfImages = await extractAllPagesAsImages(file);
+              allBase64Images.push(...pdfImages);
+            } else {
+              throw new Error(`El archivo ${file.name} no es un formato soportado (solo JPG/PNG o PDF).`);
+            }
+          }
+
+          if (allBase64Images.length === 0) {
+             throw new Error("No se pudo extraer ninguna imagen de los archivos.");
+          }
+
+          await transcribeImages(allBase64Images);
+        } catch (err) {
+          console.error(err);
+          setError("Error al procesar los archivos: " + err.message);
+        } finally {
+          setIsTranscribing(false);
+          if (fileInputRef.current) fileInputRef.current.value = "";
+        }
+      };
+
+      const convertFileToBase64 = (file) => {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result.split(',')[1]);
+          reader.onerror = error => reject(error);
+          reader.readAsDataURL(file);
+        });
+      };
+
+      const extractAllPagesAsImages = async (file) => {
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const images = [];
+
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const page = await pdf.getPage(i);
+          const viewport = page.getViewport({ scale: 1.5 });
+          const canvas = document.createElement('canvas');
+          const context = canvas.getContext('2d');
+          canvas.height = viewport.height;
+          canvas.width = viewport.width;
+          
+          await page.render({ canvasContext: context, viewport: viewport }).promise;
+          images.push(canvas.toDataURL('image/png').split(',')[1]);
+        }
+        return images;
+      };
+
+      const transcribeImages = async (base64DataArray) => {
+        if (!localApiKey) {
+          throw new Error("Por favor, introduce tu Gemini API Key para poder usar la transcripción.");
+        }
+        
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${localApiKey}`;
+        
+        const promptText = `
+          Actúa como un transcriptor experto. Te proporciono una o varias imágenes con un examen escrito por un alumno. Tu tarea es:
+          1. Si hay varias imágenes o páginas, LEE Y ANALIZA el contenido para determinar el orden lógico del texto (fíjate en cómo continúan las oraciones de una imagen a otra).
+          2. Transcribe EXACTAMENTE SOLO la parte escrita por el alumno (manuscrita o tecleada).
+          3. IGNORA POR COMPLETO las instrucciones del ejercicio, enunciados, preguntas preimpresas o títulos.
+          4. NO corrijas faltas de ortografía ni gramática del alumno.
+          Devuelve ÚNICAMENTE el texto final unificado, en el orden correcto, sin añadir ningún comentario tuyo.
+        `;
+
+        const parts = [{ text: promptText }];
+        base64DataArray.forEach(b64 => {
+          parts.push({ inlineData: { mimeType: "image/png", data: b64 } });
+        });
+
+        const payload = {
+          contents: [{
+            role: "user",
+            parts: parts
+          }]
+        };
+
+        const result = await fetchWithRetry(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        const transcribedText = result.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        setText(transcribedText.trim());
+      };
+
+      const evaluateText = async () => {
+        if (!localApiKey) {
+          setError("Por favor, introduce tu Gemini API Key en la barra de configuración.");
+          return;
+        }
+        if (!text.trim()) {
+          setError("Por favor, introduce el texto del alumno o sube un archivo.");
+          return;
+        }
+
+        setError("");
+        setIsEvaluating(true);
+        setEvaluation(null);
+
+        const levelDescriptions = {
+          "A2": "A2: Vocabulario cotidiano básico, estructuras muy simples, fórmulas habituales. Conectores básicos (y, pero, porque). Errores no impiden comunicación. Puntuación básica.",
+          "B1": "B1: Vocabulario amplio cotidiano, evita repetición. Estructuras simples controladas, intenta complejas. Errores en estructuras complejas no afectan la comunicación. Conectores frecuentes, párrafos lógicos.",
+          "B2": "B2: Vocabulario extenso, expresiones idiomáticas. Estructuras complejas con bastante precisión y naturalidad. Errores escasos. Texto organizado y coherente con mecanismos variados. Se adapta bien al registro.",
+          "C1": "C1: Repertorio muy amplio, matices de significado. Estructuras complejas de forma consistente y natural. Lapsus ocasionales. Uso íntegro de mecanismos de cohesión. Diplomacia y flexibilidad en el registro.",
+          "C2": "C2: Vocabulario amplísimo, sofisticado, coloquial y experto. Estructuras complejas impecables y naturales. Sin errores. Extraordinariamente bien organizado, uso experto de párrafos. Dominio total de sutilezas y actitudes."
+        };
+
+        const systemInstruction = `
+          Eres un examinador experto de idiomas. Tu tarea es evaluar una Producción y Coproducción de Textos Escritos (PCTE) de un alumno del nivel ${level}.
+          
+          Debes realizar DOS evaluaciones distintas, exhaustivas y paralelas sobre el mismo texto:
+          
+          1. Evaluación 'EOI': Basada estrictamente en la rúbrica oficial de las EOI (suele ser más benevolente, centrándose en cumplir la tarea).
+          Descriptores EOI para ${level}: ${levelDescriptions[level]}
+          
+          2. Evaluación 'MCER' (General): Una evaluación mucho más rigurosa, crítica y estricta basada en los estándares reales del Marco Común Europeo de Referencia. Penaliza la falta de naturalidad, errores fosilizados, traducciones literales, falta de madurez gramatical o vocabulario pobre para un ${level}.
+          
+          Para AMBAS evaluaciones:
+          - Puntúa los 4 criterios del 0 al 5 (pueden tener decimales como 3.5, 4.0).
+          - Escribe 'aciertos' y 'errores' MUY DETALLADOS. Especifica qué uso lingüístico exacto está bien o mal.
+          - En 'textoMarcadoHTML', debes devolver el texto original del alumno usando etiquetas HTML para marcar los errores. Envuelve el texto erróneo en <del class='text-red-600 bg-red-50 line-through px-1 rounded mx-0.5'>error</del> e inserta inmediatamente después la corrección en <ins class='text-green-700 bg-green-50 font-bold no-underline px-1 rounded mx-0.5'>corrección</ins>. (Asegúrate de que el código HTML sea válido).
+          - En 'textoCorregido', proporciona una versión final del texto completamente limpia, natural y adaptada al estándar y registro del nivel ${level}.
+
+          Genera tu respuesta estrictamente en el siguiente esquema JSON.
+        `;
+
+        const schemaProperties = {
+          type: "OBJECT",
+          properties: {
+            puntuaciones: {
+              type: "OBJECT",
+              properties: {
+                lexica: { type: "NUMBER" },
+                gramatical: { type: "NUMBER" },
+                discursiva: { type: "NUMBER" },
+                adecuacion: { type: "NUMBER" }
+              }
+            },
+            aciertos: { type: "ARRAY", items: { type: "STRING" } },
+            errores: { type: "ARRAY", items: { type: "STRING" } },
+            comentarioGeneral: { type: "STRING" },
+            textoMarcadoHTML: { type: "STRING" },
+            textoCorregido: { type: "STRING" }
+          }
+        };
+
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${localApiKey}`;
+        
+        const payload = {
+          systemInstruction: { parts: [{ text: systemInstruction }] },
+          contents: [{ parts: [{ text: `Texto del alumno (${level}):\n\n"${text}"` }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "OBJECT",
+              properties: {
+                eoi: schemaProperties,
+                mcer: schemaProperties
+              },
+              required: ["eoi", "mcer"]
+            }
+          }
+        };
+
+        try {
+          const result = await fetchWithRetry(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+
+          const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!jsonText) throw new Error("Respuesta vacía del servidor.");
+          
+          const evalData = JSON.parse(jsonText);
+          
+          const processEval = (data) => {
+            const total = data.puntuaciones.lexica + data.puntuaciones.gramatical + data.puntuaciones.discursiva + data.puntuaciones.adecuacion;
+            const nota = (total / 20) * 10;
+            return {
+              ...data,
+              total20: total.toFixed(2),
+              nota10: nota.toFixed(2),
+              apto: nota >= 5.0
+            };
+          };
+          
+          setEvaluation({
+            eoi: processEval(evalData.eoi),
+            mcer: processEval(evalData.mcer)
+          });
+
+        } catch (err) {
+          console.error(err);
+          setError("Error durante la evaluación. Asegúrate de que tu API Key sea correcta y activa.");
+        } finally {
+          setIsEvaluating(false);
+        }
+      };
+
+      const printReport = () => {
+        window.print();
+      };
+
+      const activeEval = evaluation ? evaluation[activeTab] : null;
+
+      return (
+        <div className="min-h-screen bg-slate-50 text-slate-800 font-sans pb-10">
+          <header className="bg-blue-800 text-white p-6 shadow-md no-print">
+            <div className="max-w-[1400px] mx-auto flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+              <div className="flex items-center gap-3">
+                <IconScale />
+                <h1 className="text-2xl font-bold">Evaluador PCTE Dual Avanzado</h1>
+              </div>
+              <div className="flex items-center gap-2">
+                <button 
+                  onClick={() => setShowKeyInput(!showKeyInput)}
+                  className="bg-blue-900/50 hover:bg-blue-700 border border-blue-400 text-blue-100 text-xs py-1.5 px-3 rounded flex items-center gap-2 transition-colors"
+                >
+                  <IconKey />
+                  {localApiKey ? "🔑 Configurar API Key" : "⚠️ Añadir API Key"}
+                </button>
+              </div>
+            </div>
+          </header>
+
+          <main className="max-w-[1400px] mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 mt-6 items-start">
+            
+            {/* PANEL IZQUIERDO: INPUT */}
+            <section className="lg:col-span-4 bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col gap-4 no-print lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] overflow-y-auto">
+              {showKeyInput && (
+                <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-900 flex flex-col gap-2">
+                  <p className="font-bold flex items-center gap-1">
+                    <IconAlertCircle className="text-amber-600" /> Requiere Google Gemini API Key:
+                  </p>
+                  <p className="text-xs">Para que la app funcione, introduce una API Key gratuita de Google AI Studio. Se guarda solo en tu navegador.</p>
+                  <div className="flex gap-2 mt-1">
+                    <input 
+                      type="password" 
+                      placeholder="AIzaSy..." 
+                      defaultValue={localApiKey}
+                      id="api_key_field"
+                      className="flex-1 px-3 py-1 bg-white border border-amber-300 rounded text-xs focus:ring-1 focus:ring-amber-500"
+                    />
+                    <button 
+                      onClick={() => handleSaveKey(document.getElementById('api_key_field').value)}
+                      className="bg-amber-600 hover:bg-amber-700 text-white font-bold px-3 py-1 rounded text-xs transition-colors"
+                    >
+                      Guardar
+                    </button>
+                  </div>
+                  <a href="https://aistudio.google.com/" target="_blank" rel="noreferrer" className="text-xs text-amber-700 underline font-semibold mt-1">
+                    Obtener API Key Gratis aquí →
+                  </a>
+                </div>
+              )}
+
+              <div className="flex justify-between items-center mb-2">
+                <h2 className="text-lg font-bold flex items-center gap-2 text-slate-700">
+                  <IconEdit3 />
+                  Entrada de Texto
+                </h2>
+                
+                <div className="flex items-center gap-2">
+                  <label className="text-sm font-medium text-slate-600">Nivel:</label>
+                  <select 
+                    value={level} 
+                    onChange={(e) => setLevel(e.target.value)}
+                    className="bg-slate-100 border-none rounded-md px-2 py-1 text-sm font-bold text-blue-800 focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                  >
+                    <option value="A2">A2</option>
+                    <option value="B1">B1</option>
+                    <option value="B2">B2</option>
+                    <option value="C1">C1</option>
+                    <option value="C2">C2</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="relative flex-grow">
+                <textarea
+                  className="w-full h-80 lg:h-full min-h-[300px] p-4 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all resize-y text-slate-700 leading-relaxed text-sm"
+                  placeholder="Pega aquí el texto del alumno, o sube uno o varios archivos (fotos/PDF) para transcribirlos automáticamente (ordenará el texto e ignorará enunciados)..."
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  disabled={isTranscribing || isEvaluating}
+                ></textarea>
+                
+                {isTranscribing && (
+                  <div className="absolute inset-0 bg-white/80 flex flex-col items-center justify-center rounded-lg border border-transparent backdrop-blur-sm z-10">
+                    <IconLoader2 className="text-blue-600 mb-2" size={32} />
+                    <span className="text-sm font-medium text-blue-800 text-center px-4">Procesando y unificando archivos...<br/>(Omitiendo consignas)</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-3 mt-2">
+                <input 
+                  type="file" 
+                  multiple
+                  accept="image/*,application/pdf" 
+                  className="hidden" 
+                  ref={fileInputRef}
+                  onChange={handleFileUpload}
+                />
+                <button 
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isTranscribing || isEvaluating}
+                  className="w-full flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium py-2 px-4 rounded-lg transition-colors disabled:opacity-50"
+                >
+                  <IconLayers />
+                  Subir Foto(s) o PDF(s)
+                </button>
+                
+                <button 
+                  onClick={evaluateText}
+                  disabled={isTranscribing || isEvaluating || !text.trim()}
+                  className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg transition-colors shadow-sm disabled:opacity-50"
+                >
+                  {isEvaluating ? <IconLoader2 className="text-white" size={18} /> : <IconCheckCircle className="text-white" />}
+                  {isEvaluating ? 'Generando Informe Completo...' : 'Evaluar Texto'}
+                </button>
+              </div>
+
+              {error && (
+                <div className="mt-2 p-3 bg-red-50 text-red-700 rounded-lg flex items-start gap-2 text-sm border border-red-100">
+                  <IconAlertCircle className="mt-0.5 flex-shrink-0 text-red-600" />
+                  <p>{error}</p>
+                </div>
+              )}
+            </section>
+
+            {/* PANEL DERECHO: RESULTADOS */}
+            <section className={`lg:col-span-8 print-container bg-white rounded-xl shadow-sm border border-slate-200 p-6 sm:p-8 ${!evaluation ? 'hidden lg:flex items-center justify-center bg-slate-50/50 min-h-[600px]' : 'block'}`}>
+              {!evaluation ? (
+                <div className="text-center text-slate-400 flex flex-col items-center no-print">
+                  <IconFileText />
+                  <p className="text-lg font-medium text-slate-500">Sube uno o varios archivos, o pega el texto</p>
+                  <p className="text-sm mt-2">Haz clic en "Evaluar" para generar un informe detallado con notas,<br/>correcciones marcadas y propuestas de texto final.</p>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-8">
+                  
+                  {/* Encabezado e Imprimir */}
+                  <div className="flex justify-between items-end border-b border-slate-200 pb-4">
+                    <div>
+                      <h2 className="text-3xl font-bold text-slate-800">Informe de Evaluación</h2>
+                      <p className="text-slate-500 font-medium mt-1">Nivel evaluado: <span className="text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded">{level}</span></p>
+                    </div>
+                    <button onClick={printReport} className="no-print p-2.5 bg-slate-100 text-slate-600 hover:bg-blue-100 hover:text-blue-700 rounded-xl transition-colors" title="Imprimir informe actual">
+                      <IconPrinter />
+                    </button>
+                  </div>
+
+                  {/* Pestañas de Navegación (Solo pantalla) */}
+                  <div className="flex bg-slate-100 p-1.5 rounded-xl no-print">
+                    <button 
+                      onClick={() => setActiveTab('eoi')}
+                      className={`flex-1 py-3 text-sm font-bold rounded-lg transition-all ${activeTab === 'eoi' ? 'bg-white text-blue-700 shadow-md ring-1 ring-slate-200' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/50'}`}
+                    >
+                      Evaluación Oficial EOI
+                    </button>
+                    <button 
+                      onClick={() => setActiveTab('mcer')}
+                      className={`flex-1 py-3 text-sm font-bold rounded-lg transition-all ${activeTab === 'mcer' ? 'bg-white text-blue-700 shadow-md ring-1 ring-slate-200' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/50'}`}
+                    >
+                      Estándar MCER (Riguroso)
+                    </button>
+                  </div>
+
+                  {/* Título modo impresión */}
+                  <div className="hidden print-only text-center mb-6">
+                    <h3 className="text-2xl font-bold text-slate-800 border-b pb-2 inline-block">
+                      {activeTab === 'eoi' ? 'Evaluación Oficial EOI' : 'Evaluación General MCER'}
+                    </h3>
+                  </div>
+
+                  {/* Dashboard Superior: Notas */}
+                  <div className="flex flex-col sm:flex-row gap-4 page-break">
+                    <div className="flex-1 bg-slate-50 border border-slate-200 rounded-2xl p-5 flex flex-col items-center justify-center">
+                      <span className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">Nota Final</span>
+                      <div className="text-5xl font-black text-slate-800">{activeEval.nota10}<span className="text-2xl text-slate-400 font-bold">/10</span></div>
+                      <span className="text-xs font-semibold text-slate-400 mt-2 bg-white px-2 py-1 rounded-md border shadow-sm">Puntos rúbrica: {activeEval.total20}/20</span>
+                    </div>
+                    
+                    <div className={`flex-1 rounded-2xl p-5 flex flex-col items-center justify-center border-2 ${activeEval.apto ? 'bg-green-50 border-green-200 text-green-700' : 'bg-red-50 border-red-200 text-red-700'}`}>
+                       <span className="text-xs font-bold uppercase tracking-widest mb-1 opacity-80">Veredicto</span>
+                       <div className="text-4xl font-black uppercase tracking-widest">{activeEval.apto ? 'Apto' : 'No Apto'}</div>
+                    </div>
+                  </div>
+
+                  {/* Desglose Rúbrica */}
+                  <div className="page-break">
+                    <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider mb-4 border-l-4 border-blue-500 pl-3">
+                      Desglose por Competencias (0 a 5 pts)
+                    </h3>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                      <ScoreCard title="Léxica" score={activeEval.puntuaciones.lexica} />
+                      <ScoreCard title="Gramatical" score={activeEval.puntuaciones.gramatical} />
+                      <ScoreCard title="Discursiva / Org." score={activeEval.puntuaciones.discursiva} />
+                      <ScoreCard title="Adecuación" score={activeEval.puntuaciones.adecuacion} />
+                    </div>
+                  </div>
+
+                  {/* Comentario General */}
+                  <div className={`border p-6 rounded-2xl page-break shadow-sm ${activeTab === 'eoi' ? 'bg-blue-50/30 border-blue-100' : 'bg-slate-50 border-slate-200'}`}>
+                    <h3 className={`text-sm font-bold uppercase tracking-wider mb-3 flex items-center gap-2 ${activeTab === 'eoi' ? 'text-blue-800' : 'text-slate-800'}`}>
+                      <IconBookOpen /> Comentario General de Evaluación
+                    </h3>
+                    <p className="text-[15px] text-slate-700 leading-relaxed font-medium">{activeEval.comentarioGeneral}</p>
+                  </div>
+
+                  {/* Aciertos y Errores Detailed */}
+                  <div className="grid md:grid-cols-2 gap-6">
+                    <div className="page-break">
+                      <h3 className="text-sm font-bold text-emerald-700 uppercase tracking-wider mb-4 border-l-4 border-emerald-500 pl-3">
+                        Puntos Fuertes Identificados
+                      </h3>
+                      <ul className="space-y-3">
+                        {activeEval.aciertos.length > 0 ? activeEval.aciertos.map((item, idx) => (
+                          <li key={idx} className="flex gap-3 text-sm text-slate-700 bg-white border border-emerald-100 shadow-sm rounded-xl p-3.5 leading-relaxed">
+                            <IconCheckCircle className="text-emerald-500 shrink-0 mt-0.5" />
+                            <span>{item}</span>
+                          </li>
+                        )) : <li className="text-sm text-slate-500 italic p-3">No se han destacado aciertos significativos en este texto.</li>}
+                      </ul>
+                    </div>
+
+                    <div className="page-break">
+                      <h3 className="text-sm font-bold text-rose-700 uppercase tracking-wider mb-4 border-l-4 border-rose-500 pl-3">
+                        Errores y Áreas de Mejora
+                      </h3>
+                      <ul className="space-y-3">
+                        {activeEval.errores.length > 0 ? activeEval.errores.map((item, idx) => (
+                          <li key={idx} className="flex gap-3 text-sm text-slate-700 bg-white border border-rose-100 shadow-sm rounded-xl p-3.5 leading-relaxed">
+                            <IconAlertCircle className="text-rose-500 shrink-0 mt-0.5" />
+                            <span>{item}</span>
+                          </li>
+                        )) : <li className="text-sm text-slate-500 italic p-3">No se han detectado errores significativos.</li>}
+                      </ul>
+                    </div>
+                  </div>
+
+                  {/* PROPUESTAS DE TEXTO */}
+                  <div className="mt-4 border-t border-slate-200 pt-8">
+                    <h3 className="text-xl font-bold text-slate-800 mb-6 flex items-center gap-2">
+                      <IconCheckSquare />
+                      Análisis y Propuestas de Texto
+                    </h3>
+
+                    <div className="space-y-6">
+                      {/* Texto Marcado HTML */}
+                      <div className="page-break bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+                        <div className="bg-slate-50 border-b border-slate-200 px-5 py-3">
+                          <h4 className="font-bold text-slate-700 text-sm uppercase tracking-wider">Texto original con correcciones marcadas</h4>
+                          <p className="text-xs text-slate-500 mt-1">Los errores aparecen <del className="text-red-500">tachados</del> y las correcciones en <ins className="text-green-600 font-bold no-underline">verde</ins>.</p>
+                        </div>
+                        <div className="p-5 sm:p-6 text-[15px] text-slate-800 leading-loose" 
+                             dangerouslySetInnerHTML={{ __html: activeEval.textoMarcadoHTML.replace(/\n/g, '<br/>') }}>
+                        </div>
+                      </div>
+
+                      {/* Texto Corregido Final */}
+                      <div className="page-break bg-white border border-blue-100 rounded-2xl overflow-hidden shadow-sm ring-1 ring-blue-50">
+                        <div className="bg-blue-50/50 border-b border-blue-100 px-5 py-3">
+                          <h4 className="font-bold text-blue-800 text-sm uppercase tracking-wider">Versión Final Corregida</h4>
+                          <p className="text-xs text-blue-600/70 mt-1">Texto limpio y redactado acorde al estándar del nivel {level}.</p>
+                        </div>
+                        <div className="p-5 sm:p-6 text-[15px] text-slate-800 leading-loose whitespace-pre-wrap">
+                          {activeEval.textoCorregido}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="hidden print-only mt-10 text-xs text-slate-400 text-center border-t border-slate-200 pt-6">
+                    Generado por EOI Corrector IA - Reporte {activeTab === 'eoi' ? 'Oficial EOI' : 'General MCER'}
+                  </div>
+
+                </div>
+              )}
+            </section>
+
+          </main>
+        </div>
+      );
+    }
+
+    // Componente para tarjetas de puntuación
+    function ScoreCard({ title, score }) {
+      const getColors = (s) => {
+        if (s >= 4) return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        if (s >= 2.5) return 'bg-amber-50 text-amber-700 border-amber-200';
+        return 'bg-rose-50 text-rose-700 border-rose-200';
+      };
+
+      return (
+        <div className={`border shadow-sm rounded-xl p-4 flex flex-col items-center justify-center text-center ${getColors(score)}`}>
+          <span className="text-[11px] sm:text-xs font-bold uppercase tracking-widest opacity-80 mb-2 leading-tight">{title}</span>
+          <span className="text-3xl font-black">{score}</span>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
